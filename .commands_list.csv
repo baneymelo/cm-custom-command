@@ -1,0 +1,3 @@
+cmd,description
+sudo lshw -short,Get hardware info details
+hostnamectl,Get host \& system architecture details

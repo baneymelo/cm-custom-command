@@ -1,7 +1,7 @@
 #!/bin/bash
 
-# Absolute path to your versioned text file
-CMD_FILE="/home/niacmo/.local/repos/baneymelo.github.com/custom-commands/.commands_list.txt"
+# Absolute path to your versioned CSV file
+CMD_FILE="/home/niacmo/.local/repos/baneymelo.github.com/custom-commands/.commands_list.csv"
 
 # Validate if the file exists and is not empty
 if [ ! -f "$CMD_FILE" ] || [ ! -s "$CMD_FILE" ]; then
@@ -9,53 +9,36 @@ if [ ! -f "$CMD_FILE" ] || [ ! -s "$CMD_FILE" ]; then
     exit 1
 fi
 
-echo "📋 Available commands:"
-echo "----------------------------------------"
+# Ensure fzf is installed on the system
+if ! command -v fzf &> /dev/null; then
+    echo "❌ Error: 'fzf' is required for arrow navigation but is not installed."
+    echo "Please install it using your package manager (e.g., sudo apt install fzf / brew install fzf)."
+    exit 1
+fi
 
-# Read the file line by line to format the output
-counter=1
-while IFS= read -r line || [ -n "$line" ]; do
-    # Separate command and description using the '#' character
-    command_str=$(echo "$line" | cut -d'#' -f1 | sed 's/[[:space:]]*$//')
-    description_str=$(echo "$line" | cut -d'#' -f2- | sed 's/^[[:space:]]*//')
+# Visual styling enhancements:
+# --with-nth='1' ensures ONLY the command text is visible in the row (completely hiding the comma)
+# --no-info removes the internal tracking/enter icon footprints from the line headers
+# --color="preview:yellow" forces the entire description box content to be yellow
+SELECTION=$(tail -n +2 "$CMD_FILE" | fzf \
+    --reverse \
+    --height=45% \
+    --delimiter=',' \
+    --with-nth='{1}' \
+    --no-info \
+    --prompt="📋 Select a command (Arrows to move, Esc to cancel): " \
+    --preview="echo -e '    > \033[1;93m{2}\033[0m'" \
+    --preview-window="bottom:2:wrap")
 
-    # Print the item number and the command
-    printf "%2d. %s\n" "$counter" "$command_str"
-    
-    # Print the description with a line break and indentation (4 spaces)
-    if [ -n "$description_str" ] && [ "$command_str" != "$description_str" ]; then
-        echo -e "    ↳ \033[36m$description_str\033[0m\n"
-    else
-        echo "" # Aesthetic line break if there is no description
-    fi
-    
-    ((counter++))
-done < "$CMD_FILE"
-
-echo "----------------------------------------"
-
-# Prompt user for selection
-printf "Select the number of the command to execute (or press Enter to exit): "
-read -r choice
-
-# Validate that the input is a number
-if [[ ! "$choice" =~ ^[0-9]+$ ]]; then
+# Quietly exit if the user presses Escape or cancels out
+if [ -z "$SELECTION" ]; then
     echo "🛑 Operation canceled."
     exit 0
 fi
 
-# Extract the selected line from the file
-SELECTED_LINE=$(sed -n "${choice}p" "$CMD_FILE")
+# Extract field 1 (the executable command) from the selected CSV line
+CHOSEN_COMMAND=$(echo "$SELECTION" | cut -d',' -f1 | sed 's/[[:space:]]*$//')
 
-if [ -z "$SELECTED_LINE" ]; then
-    echo "❌ Invalid selection. The number does not exist."
-    exit 1
-fi
-
-# Isolate the real command for execution
-CHOSEN_COMMAND=$(echo "$SELECTED_LINE" | cut -d'#' -f1 | sed 's/[[:space:]]*$//')
-
-# Execute the selected command
+# Execute the selected command sequence natively
 echo -e "\n🚀 Executing: $CHOSEN_COMMAND\n"
 eval "$CHOSEN_COMMAND"
-
