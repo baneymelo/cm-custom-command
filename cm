@@ -1,0 +1,61 @@
+#!/bin/bash
+
+# Absolute path to your versioned text file
+CMD_FILE="/home/niacmo/.local/repos/baneymelo.github.com/custom-commands/.commands_list.txt"
+
+# Validate if the file exists and is not empty
+if [ ! -f "$CMD_FILE" ] || [ ! -s "$CMD_FILE" ]; then
+    echo "❌ Error: The file $CMD_FILE is empty or does not exist."
+    exit 1
+fi
+
+echo "📋 Available commands:"
+echo "----------------------------------------"
+
+# Read the file line by line to format the output
+counter=1
+while IFS= read -r line || [ -n "$line" ]; do
+    # Separate command and description using the '#' character
+    command_str=$(echo "$line" | cut -d'#' -f1 | sed 's/[[:space:]]*$//')
+    description_str=$(echo "$line" | cut -d'#' -f2- | sed 's/^[[:space:]]*//')
+
+    # Print the item number and the command
+    printf "%2d. %s\n" "$counter" "$command_str"
+    
+    # Print the description with a line break and indentation (4 spaces)
+    if [ -n "$description_str" ] && [ "$command_str" != "$description_str" ]; then
+        echo -e "    ↳ \033[36m$description_str\033[0m\n"
+    else
+        echo "" # Aesthetic line break if there is no description
+    fi
+    
+    ((counter++))
+done < "$CMD_FILE"
+
+echo "----------------------------------------"
+
+# Prompt user for selection
+printf "Select the number of the command to execute (or press Enter to exit): "
+read -r choice
+
+# Validate that the input is a number
+if [[ ! "$choice" =~ ^[0-9]+$ ]]; then
+    echo "🛑 Operation canceled."
+    exit 0
+fi
+
+# Extract the selected line from the file
+SELECTED_LINE=$(sed -n "${choice}p" "$CMD_FILE")
+
+if [ -z "$SELECTED_LINE" ]; then
+    echo "❌ Invalid selection. The number does not exist."
+    exit 1
+fi
+
+# Isolate the real command for execution
+CHOSEN_COMMAND=$(echo "$SELECTED_LINE" | cut -d'#' -f1 | sed 's/[[:space:]]*$//')
+
+# Execute the selected command
+echo -e "\n🚀 Executing: $CHOSEN_COMMAND\n"
+eval "$CHOSEN_COMMAND"
+
